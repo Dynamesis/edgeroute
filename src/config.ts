@@ -1,3 +1,5 @@
+import { isAllowedTarget } from './targets.ts';
+
 // Configuration types and interfaces
 
 export interface Route {
@@ -61,20 +63,12 @@ export interface Env extends Omit<Cloudflare.Env, 'METRICS' | 'REPLAY'> {
   AUTH_SALT?: string; // Wrangler secret (HMAC key); overrides config.authSalt
   AUTH_KEYS?: string; // Wrangler secret: JSON {"key-id": "secret"}, selected by the X-Key-Id header
   TURNSTILE_SECRET_KEY?: string; // Wrangler secret; overrides config.turnstileSecretKey
+  ALLOW_HTTP_TARGETS?: string; // "true": accept plain http backends on local hosts (self-hosted only)
+  SELF_HOSTED?: string; // "true" in the Docker build: not running behind Cloudflare
 }
 
-/**
- * Validate and normalize a parsed config. Shared by the Worker and `pnpm validate-config`.
- * Throws on anything the Worker would reject (these rules are unchanged); `warnings` are
- * extra advice that never blocks a config, so a config that loads today still loads.
- */
-function isHttps(u: unknown): boolean {
-  try {
-    return typeof u === 'string' && new URL(u).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+/** Settings that change what `validateConfig` accepts. */
+export const validationOptions = (env: Env) => ({ allowHttpTargets: env.ALLOW_HTTP_TARGETS === 'true' });
 
 const FORBIDDEN_INJECTED = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'upgrade', 'x-request-id']);
 function validateRouteOptions(r: Route): void {
@@ -128,7 +122,13 @@ export function forRoute(config: ProxyConfig, route?: Route): ProxyConfig {
   return route?.allowedOrigins ? { ...config, allowedOrigins: route.allowedOrigins } : config;
 }
 
-export function validateConfig(raw: unknown): { config: ProxyConfig; warnings: string[] } {
+/**
+ * Validate and normalize a parsed config. Shared by the Worker and `pnpm validate-config`.
+ * Throws on anything the Worker would reject (these rules are unchanged); `warnings` are
+ * extra advice that never blocks a config, so a config that loads today still loads.
+ */
+export function validateConfig(raw: unknown, opts: { allowHttpTargets?: boolean } = {}): { config: ProxyConfig; warnings: string[] } {
+  const allowed = (u: unknown) => isAllowedTarget(u, opts.allowHttpTargets === true);
   const config = raw as ProxyConfig;
   if (!config || !Array.isArray(config.routes)) {
     throw new Error('Invalid config: routes must be an array');
@@ -144,7 +144,7 @@ export function validateConfig(raw: unknown): { config: ProxyConfig; warnings: s
       }
       for (const t of r.targets) {
         const w = typeof t === 'string' ? 1 : (t?.weight ?? 1);
-        if (!isHttps(typeof t === 'string' ? t : t?.url)) {
+        if (!allowed(typeof t === 'string' ? t : t?.url)) {
           throw new Error(`Invalid config: route ${r.prefix} target must be https`);
         }
         if (typeof w !== 'number' || !(w > 0)) {
@@ -171,7 +171,7 @@ export function validateConfig(raw: unknown): { config: ProxyConfig; warnings: s
         );
       }
     }
-    if (!isHttps(r.target)) {
+    if (!allowed(r.target)) {
       throw new Error(`Invalid config: route ${r.prefix} target must be https`);
     }
   }
@@ -249,7 +249,7 @@ async function loadConfig(env: Env, cacheTTL: number): Promise<ProxyConfig> {
       return emptyConfig;
     }
 
-    const { config, warnings } = validateConfig(JSON.parse(configJson));
+    const { config, warnings } = validateConfig(JSON.parse(configJson), validationOptions(env));
     for (const w of warnings) console.warn(`Config: ${w}`);
     configCache = { config, cachedAt: Date.now(), ttl: cacheTTL };
     return config;
