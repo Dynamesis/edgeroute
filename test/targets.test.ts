@@ -43,6 +43,11 @@ describe('http targets', () => {
     'http://[::ffff:10.0.0.1]',
     'http://metadata',
     'http://metadata.google.internal',
+    'http://metadata.internal',
+    'http://instance-data',
+    'http://instance-data.ec2.internal',
+    'http://[fd00:ec2::254]',
+    'http://[fd20:ce::254]',
     'ftp://api',
     'not a url'
   ])('refuses %s even with the flag', t => {
