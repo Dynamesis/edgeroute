@@ -15,6 +15,7 @@
     "smoke": "node scripts/smoke.mts",
     "validate-config": "node scripts/validate-config.mts",
     "check:forbidden": "node scripts/check-forbidden.mts --all",
+    "docker:check": "node scripts/docker-check.mts",
     "prepare": "git config core.hooksPath .githooks || true",
     "lint": "biome lint .",
     "format": "biome format --write .",

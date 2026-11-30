@@ -1,0 +1,8 @@
+# Added by scripts/docker-check.mts. Paths are relative to the repository root.
+services:
+  testbackend:
+    image: node:24-bookworm-slim
+    command: [node, /backend.mjs]
+    volumes:
+      - ./docker/test/backend.mjs:/backend.mjs:ro
+    networks: [edge]

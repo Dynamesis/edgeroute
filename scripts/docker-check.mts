@@ -1,0 +1,262 @@
+// End-to-end check of the Docker setup: node scripts/docker-check.mts (needs Docker with Compose, nothing else).
+// Builds the image, runs it behind Caddy next to a test backend, and always removes the containers and volumes.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+
+const ADMIN_KEY = 'check-admin-key'; // test values, as in docker/test/check.env
+const AUTH_SALT = 'check-auth-salt';
+const HTTP = 'http://localhost:18080';
+const BACKEND = 'http://testbackend:8080';
+
+// Variables from the shell would override docker/test/check.env, so drop every one the Compose files read.
+const baseEnv = { ...process.env };
+for (const name of [
+  'ADMIN_KEY',
+  'AUTH_SALT',
+  'AUTH_KEYS',
+  'TURNSTILE_SECRET_KEY',
+  'BACKEND_SECRET',
+  'BACKEND_SECRET_HEADER',
+  'ALLOW_HTTP_TARGETS',
+  'REQUEST_TIMEOUT',
+  'CACHE_TTL',
+  'LOG_SUCCESS_SAMPLE',
+  'SITE_ADDRESS',
+  'TLS_DIRECTIVE',
+  'HTTP_PORT',
+  'HTTPS_PORT',
+  'CERTS_DIR',
+  'COMPOSE_FILE',
+  'COMPOSE_PROFILES'
+])
+  delete baseEnv[name];
+
+function run(command: string, args: string[], env: Record<string, string> = {}): string {
+  return execFileSync(command, args, {
+    env: { ...baseEnv, ...env },
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit']
+  });
+}
+const compose = (args: string[], env?: Record<string, string>) =>
+  run(
+    'docker',
+    [
+      'compose',
+      '-p',
+      'edgeroute-check',
+      '--env-file',
+      'docker/test/check.env',
+      '-f',
+      'docker-compose.yml',
+      '-f',
+      'docker/test/compose.test.yml',
+      ...args
+    ],
+    env
+  );
+const up = (env?: Record<string, string>) => compose(['up', '-d', '--build', '--wait'], env);
+
+const get = (path: string, headers: Record<string, string> = {}) => fetch(`${HTTP}${path}`, { headers, redirect: 'manual' });
+const admin = (path: string, init: RequestInit = {}) => fetch(`${HTTP}/admin${path}`, { ...init, headers: { 'X-Admin-Key': ADMIN_KEY } });
+const putConfig = (config: unknown) => admin('/config', { method: 'PUT', body: JSON.stringify(config) });
+async function saveConfig(config: unknown) {
+  const res = await putConfig(config);
+  assert.equal(res.status, 200, `PUT /admin/config: ${await res.text()}`);
+}
+
+async function waitForHealth() {
+  let last: unknown;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const res = await get('/health');
+      if (res.status === 200) return;
+      last = res.status;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(500);
+  }
+  assert.fail(`GET /health never answered 200: ${last}`);
+}
+
+const route = (prefix: string, extra: Record<string, unknown> = {}) => ({ prefix, target: BACKEND, hmacRequired: false, ...extra });
+const config = {
+  version: '1.0',
+  strictReplay: true,
+  routes: [
+    route('/echo'),
+    route('/cached', { cacheTtl: 30 }),
+    route('/ws', { websocket: true, allowedOrigins: ['http://app.example.test'] }),
+    route('/secure', { hmacRequired: true }),
+    { prefix: '/lb', targets: [BACKEND, 'http://deadbackend:8080'], healthCheck: { path: '/health' }, hmacRequired: false }
+  ]
+};
+
+/** Signed headers, as clients send them (see test/helpers.ts). */
+function signed(path: string): Record<string, string> {
+  const ts = String(Date.now());
+  const nonce = randomUUID();
+  const ua = 'docker-check';
+  const token = createHmac('sha256', AUTH_SALT).update(`${ts}|GET|${path}||${ua}|${nonce}`).digest('hex');
+  return { 'X-Auth-Token': token, 'X-Timestamp': ts, 'X-Nonce': nonce, 'X-Body-Hash': '', 'User-Agent': ua };
+}
+
+const checks: Array<[string, () => Promise<void>]> = [
+  ['health', waitForHealth],
+  [
+    'config is saved and survives a restart',
+    async () => {
+      await saveConfig(config);
+      compose(['restart', 'edgeroute']);
+      await waitForHealth();
+      const history = (await (await admin('/config/history')).json()) as { history: Array<{ rev: number }> };
+      assert.deepEqual(
+        history.history.map(h => h.rev),
+        [1]
+      );
+    }
+  ],
+  [
+    'a spoofed client IP does not reach the backend',
+    async () => {
+      const res = await get('/echo/ip', { 'X-Forwarded-For': '203.0.113.99', 'CF-Connecting-IP': '203.0.113.99' });
+      assert.equal(res.status, 200);
+      const { headers } = (await res.json()) as { headers: Record<string, string> };
+      assert.ok(!JSON.stringify(headers).includes('203.0.113.99'), JSON.stringify(headers));
+      assert.equal(headers['cf-connecting-ip'], undefined);
+      assert.equal(headers['x-forwarded-proto'], 'http');
+    }
+  ],
+  [
+    'a cacheTtl route answers 200',
+    async () => {
+      for (let i = 0; i < 2; i++) {
+        const res = await get('/cached/x');
+        assert.equal(res.status, 200);
+        await res.text();
+      }
+    }
+  ],
+  [
+    'responses are streamed',
+    async () => {
+      const res = await get('/echo/stream');
+      assert.equal(res.status, 200);
+      const at: number[] = [];
+      for await (const _ of res.body as unknown as AsyncIterable<Uint8Array>) at.push(Date.now());
+      const spread = at.at(-1)! - at[0]!;
+      assert.ok(spread >= 700, `first and last chunk arrived ${spread} ms apart`);
+    }
+  ],
+  [
+    'WebSocket',
+    async () => {
+      const options = { headers: { Origin: 'http://app.example.test' } } as unknown as string[];
+      const socket = new WebSocket(`${HTTP.replace('http', 'ws')}/ws/x`, options);
+      try {
+        const message = await new Promise<string>((resolve, reject) => {
+          socket.onmessage = e => resolve(String(e.data));
+          socket.onerror = () => reject(new Error('WebSocket failed'));
+          setTimeout(() => reject(new Error('no message within 5 s')), 5000).unref();
+        });
+        assert.equal(message, 'hello');
+      } finally {
+        socket.close();
+      }
+    }
+  ],
+  [
+    'strict replay',
+    async () => {
+      const headers = signed('/secure/x');
+      assert.equal((await get('/secure/x', headers)).status, 200, 'first use');
+      assert.equal((await get('/secure/x', headers)).status, 401, 'replay');
+    }
+  ],
+  [
+    'health checks mark a dead target down',
+    async () => {
+      const out = compose(['exec', '-T', 'edgeroute', 'curl', '-fsS', 'http://127.0.0.1:8788/']);
+      const { down } = JSON.parse(out) as { down: string[] };
+      assert.equal(down.length, 1, out);
+      assert.ok(down[0]!.includes('deadbackend'), out);
+    }
+  ],
+  [
+    'success logs are written',
+    async () => {
+      const logs = compose(['logs', '--no-log-prefix', 'edgeroute']);
+      assert.ok(
+        logs.split('\n').some(l => l.includes('"matchedPrefix"') && l.includes('"status":200')),
+        'no success log line'
+      );
+    }
+  ],
+  [
+    'rate limit ignores spoofed addresses',
+    async () => {
+      await saveConfig({
+        version: '1.0',
+        routes: [route('/echo')],
+        rateLimit: { enabled: true, requestsPerWindow: 3, windowSeconds: 3600 }
+      });
+      const statuses: number[] = [];
+      for (let i = 1; i <= 5; i++) statuses.push((await get('/echo/limit', { 'X-Forwarded-For': `203.0.113.${i}` })).status);
+      assert.deepEqual(statuses, [200, 200, 200, 403, 403]);
+    }
+  ],
+  [
+    'http targets: public hosts refused, all refused with the flag off',
+    async () => {
+      assert.equal((await putConfig({ routes: [route('/x', { target: 'http://backend.example.test' })] })).status, 400);
+      up({ ALLOW_HTTP_TARGETS: '' });
+      await waitForHealth();
+      assert.equal((await putConfig({ routes: [route('/x')] })).status, 400);
+    }
+  ],
+  [
+    'only Caddy publishes ports, and Docker files keep LF endings',
+    async () => {
+      const { services } = JSON.parse(compose(['config', '--format', 'json'])) as { services: Record<string, { ports?: unknown[] }> };
+      assert.deepEqual(
+        Object.keys(services).filter(name => services[name]!.ports?.length),
+        ['caddy']
+      );
+      const attrs = run('git', ['check-attr', 'eol', 'docker/start.sh', 'docker/Caddyfile']);
+      assert.equal(attrs.match(/eol: lf$/gm)?.length, 2, attrs);
+    }
+  ]
+];
+
+let current = 'start';
+try {
+  compose(['down', '-v', '--remove-orphans']);
+  up();
+  for (const [name, check] of checks) {
+    current = name;
+    await check();
+    console.log(`ok - ${name}`);
+  }
+  console.log(`all ${checks.length} Docker checks passed`);
+} catch (error) {
+  console.error(`FAILED - ${current}:`, error);
+  try {
+    console.error(compose(['logs', '--tail', '200']));
+  } catch {
+    // nothing to show: the stack never started
+  }
+  process.exitCode = 1;
+} finally {
+  try {
+    compose(['down', '-v', '--remove-orphans']);
+  } catch {
+    process.exitCode = 1;
+  }
+}
