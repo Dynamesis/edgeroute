@@ -22,6 +22,7 @@
   "include": [
     "src/**/*",
     "test/**/*",
+    "docker/**/*.ts",
     "worker-configuration.d.ts"
   ],
   "exclude": [
