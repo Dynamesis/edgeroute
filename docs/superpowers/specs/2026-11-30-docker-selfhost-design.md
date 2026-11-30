@@ -1,6 +1,6 @@
 # Design: self-hosted Edgeroute in Docker
 
-Date: 2026-11-30. Status: waiting for approval.
+Date: 2026-11-30. Status: approved.
 
 ## Intent
 
@@ -9,7 +9,8 @@ Run Edgeroute on your own server with Docker, behind Caddy, with your own TLS ce
 ## Goals
 
 - `docker compose up` starts Edgeroute behind Caddy.
-- TLS: your certificate files, or Caddy's automatic HTTPS when none are given.
+- Plain HTTP for local use when nothing is configured; HTTPS with your certificate files, or automatically for a domain.
+- Local backends may use plain `http://`, when you switch it on.
 - Routing, request signing, device keys, strict replay, rate limits, failover, health checks, WebSockets, streaming and the admin API behave as on Cloudflare.
 - Optional monitoring: Grafana Alloy, Loki, Prometheus and Grafana.
 - Optional CaddyUI for managing Caddy in a browser.
@@ -69,7 +70,7 @@ Not tested: Caddy in front, own certificate, monitoring, CaddyUI, arm64.
   - Treats the request as `https` when `X-Forwarded-Proto` says so.
   - Exposes a second internal entry point that runs the health checks. A loop in the container calls it every 60 seconds; it listens on loopback only.
 - Config storage: a disk directory bound as `PROXY_CONFIG`. Durable Object storage: another directory. Both on a named volume.
-- Settings come from environment variables: `ADMIN_KEY`, `AUTH_SALT`, `AUTH_KEYS`, `TURNSTILE_SECRET_KEY`, `BACKEND_SECRET`, `BACKEND_SECRET_HEADER`, `REQUEST_TIMEOUT`, `CACHE_TTL`, `LOG_SUCCESS_SAMPLE`. An unset variable must behave as it does on Cloudflare; in particular, unset `LOG_SUCCESS_SAMPLE` logs everything.
+- Settings come from environment variables: `ADMIN_KEY`, `AUTH_SALT`, `AUTH_KEYS`, `TURNSTILE_SECRET_KEY`, `BACKEND_SECRET`, `BACKEND_SECRET_HEADER`, `ALLOW_HTTP_TARGETS`, `REQUEST_TIMEOUT`, `CACHE_TTL`, `LOG_SUCCESS_SAMPLE`. An unset variable must behave as it does on Cloudflare; in particular, unset `LOG_SUCCESS_SAMPLE` logs everything.
 - No published ports. Container health check on `GET /health`.
 - Backends on private networks are allowed.
 
@@ -79,12 +80,15 @@ Kept minimal, each with a test, none changing Cloudflare behaviour:
 
 - A failed cache lookup counts as a miss instead of failing the request.
 - When a self-hosted flag is set, `CF-Connecting-IP` is not forwarded to backends.
-- Plain `http://` backends: see the open question.
+- Plain `http://` backends are accepted only when `ALLOW_HTTP_TARGETS=true` and the host is local: `localhost` or `*.localhost`, a name without a dot (such as a Docker service), `*.local`, `*.internal`, or a private or loopback IP address. Link-local addresses and all other hosts still need `https`. The flag is off by default and never set on Cloudflare. The same rule applies on loading and saving config.
 
 ### Caddy (default)
 
 - Pinned official image. Only Caddy publishes ports (80, 443).
-- Caddyfile with the domain and one TLS setting from `.env`: empty means automatic HTTPS; `tls /certs/fullchain.pem /certs/privkey.pem` uses your files. To renew, replace the files and reload Caddy.
+- Caddyfile driven by two `.env` settings, the site address and an optional TLS line:
+  - nothing set: plain HTTP on port 80, for local use;
+  - a domain: Caddy gets a certificate automatically;
+  - a domain and `tls /certs/fullchain.pem /certs/privkey.pem`: your files. To renew, replace them and reload Caddy.
 - `./certs` mounted read-only and git-ignored.
 - Metrics on a separate internal-only listener; the control port stays on loopback.
 - A commented example that limits `/admin/*` to chosen IP addresses.
@@ -112,16 +116,12 @@ Kept minimal, each with a test, none changing Cloudflare behaviour:
 
 ## Done when
 
-An automated Docker check passes, locally and in CI, against a test backend: health; config saved and kept after restart; a spoofed client IP is ignored; rate limit applies; backend sees `https` and no `CF-Connecting-IP`; a `cacheTtl` route answers 200; streaming and WebSocket work; a dead target is marked down; success logs appear; your-certificate mode serves the given certificate. Existing tests, type check and lint pass. The monitoring profile shows logs in Loki and a Caddy metric in Prometheus, and CaddyUI starts and reaches Edgeroute (checked by hand).
+An automated Docker check passes, locally and in CI, against a test backend: health; config saved and kept after restart; a spoofed client IP is ignored; rate limit applies; backend sees `https` and no `CF-Connecting-IP`; a `cacheTtl` route answers 200; streaming and WebSocket work; a dead target is marked down; success logs appear; plain HTTP works with nothing set; your-certificate mode serves the given certificate; an `http://` backend is refused with the flag off, and a public `http://` host is refused with it on. Existing tests, type check and lint pass. The monitoring profile shows logs in Loki and a Caddy metric in Prometheus, and CaddyUI starts and reaches Edgeroute (checked by hand).
 
 ## My calls (correct any)
 
-Caddy only; no caching; one instance; the 60-second loop inside the container; your own certificate selected by one `.env` line; CaddyUI as an extra compose file and monitoring as a profile; localhost-only admin interfaces.
+Caddy only; no caching; one instance; the 60-second loop inside the container; plain HTTP when nothing is set; `http://` backends limited to local hosts; CaddyUI as an extra compose file and monitoring as a profile; localhost-only admin interfaces.
 
 ## Left to the builder
 
 File layout under `docker/`, base images, how the test backend's certificate is trusted, retention periods, CI job layout.
-
-## Open question
-
-Today every backend URL must be `https://`. Services inside Docker often speak plain `http://`. Proposal: allow it only when `ALLOW_HTTP_TARGETS=true`, off by default, never on Cloudflare. Without your yes, the `https` rule stays.
