@@ -12,6 +12,7 @@
 
 ## Global Constraints
 
+- All work is committed on branch `self-hosted`. Nothing is merged into `main` or pushed unless asked.
 - No change in behaviour on Cloudflare. `wrangler.toml` is not edited (it holds an uncommitted change that is not ours; never stage it).
 - Images: `caddy:2.11.9-alpine`, `grafana/alloy:v1.22.0`, `grafana/loki:3.7.11`, `prom/prometheus:v3.16.0`, `grafana/grafana:13.3.2`, `applegater/caddyui:v2.68.22`, build `node:24-bookworm-slim`, run `debian:bookworm-slim`.
 - Only Caddy publishes ports on all interfaces. Grafana (3000) and CaddyUI (8081) bind `127.0.0.1`. Edgeroute publishes none. Caddy's control port is never published.
@@ -179,7 +180,7 @@ Also in that file, using `call` and `stubBackend` from `./helpers`:
 
 - [ ] **Step 1: Add checks.** Create a throwaway certificate (CN and SAN `localhost`, organisation `edgeroute-check`) with the `alpine/openssl` image into a new temporary directory. Run `up -d --wait` with `CERTS_DIR` set to it, `SITE_ADDRESS=https://localhost`, `TLS_DIRECTIVE=tls /certs/fullchain.pem /certs/privkey.pem`. Assert: an HTTPS request to `localhost:18443` trusting that certificate succeeds; the peer certificate's `subject.O` is `edgeroute-check`; the backend sees `x-forwarded-proto: https`; `http://localhost:18080/health` answers 308. Delete the directory afterwards.
 - [ ] **Step 2:** `pnpm docker:check`. Expected: all checks pass. If a new one fails, fix Compose or the Caddyfile, not the assertion.
-- [ ] **Step 3: Add CI job** `docker` to `ci.yml`: checkout, Node 24, `node scripts/docker-check.mts`.
+- [ ] **Step 3: Add CI job** `docker` to `ci.yml`: checkout, Node 24, `node scripts/docker-check.mts`. Add `self-hosted` to the workflow's `push.branches`, beside `main`. Leave `deploy.yml` alone: this branch never deploys to Cloudflare.
 - [ ] **Step 4: Commit** `Check own-certificate mode and run the Docker check in CI`
 
 ### Task 6: Monitoring profile
