@@ -7,13 +7,14 @@ Edgeroute on the Workers runtime (`workerd`), behind Caddy. The Cloudflare deplo
 ```bash
 cp .env.example .env
 sed -i.bak "s/^ADMIN_KEY=.*/ADMIN_KEY=$(openssl rand -hex 32)/; s/^AUTH_SALT=.*/AUTH_SALT=$(openssl rand -hex 32)/" .env && rm .env.bak
+sed -i.bak "s/^HTTP_PORT=.*/HTTP_PORT=127.0.0.1:80/; s/^HTTPS_PORT=.*/HTTPS_PORT=127.0.0.1:443/" .env && rm .env.bak
 docker compose up -d --build --wait
 curl -i http://localhost/health
 ```
 
 Then [load a config](#config). Until you do, only `/health` and the admin API are useful.
 
-Without further settings this is plain HTTP on port 80, for local use: the admin key travels unencrypted, so use [HTTPS](#https) before reaching it over a network.
+This is plain HTTP on port 80, reachable from this machine only. With `HTTP_PORT` and `HTTPS_PORT` empty, the ports are open on every network interface, and over plain HTTP the admin key travels unencrypted: set up [HTTPS](#https) before opening them.
 
 ```bash
 docker compose logs -f edgeroute     # one JSON line per request
@@ -49,7 +50,7 @@ An empty value means unset. Apply a change with `docker compose up -d`.
 |---|---|---|
 | `SITE_ADDRESS` | `:80` | A domain name turns on HTTPS |
 | `TLS_DIRECTIVE` | none | For [your own certificate](#https) |
-| `HTTP_PORT`, `HTTPS_PORT` | `80`, `443` | May include an address: `127.0.0.1:8080` |
+| `HTTP_PORT`, `HTTPS_PORT` | `80`, `443` on every interface | May include an address: `127.0.0.1:8080` |
 | `CERTS_DIR` | `./certs` | Mounted read-only at `/certs` |
 | `ADMIN_KEY` | none | Needed for the admin API |
 | `AUTH_SALT` | none | Signing key for [HMAC](hmac/HMAC_TOKEN_GUIDE.md) routes |
@@ -64,6 +65,8 @@ An empty value means unset. Apply a change with `docker compose up -d`.
 | `GRAFANA_PASSWORD` | none | Required for [monitoring](#monitoring) |
 
 ## HTTPS
+
+To serve other machines, first empty the two port settings that the quick start filled in (`HTTP_PORT=` and `HTTPS_PORT=`).
 
 **Automatic certificate.** Point the domain's DNS at the server, make ports 80 and 443 reachable from the internet, and set:
 

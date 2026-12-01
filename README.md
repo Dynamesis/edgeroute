@@ -31,7 +31,7 @@ Use domain names with `https://` for targets, not IP addresses. Routes are match
 The same Worker runs without Cloudflare, on `workerd` behind Caddy:
 
 ```bash
-cp .env.example .env    # set ADMIN_KEY and AUTH_SALT
+cp .env.example .env    # set ADMIN_KEY and AUTH_SALT; for local use HTTP_PORT=127.0.0.1:80, HTTPS_PORT=127.0.0.1:443
 docker compose up -d --build --wait
 ```
 

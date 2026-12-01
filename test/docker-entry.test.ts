@@ -25,6 +25,11 @@ describe('fromProxy', () => {
     expect(req.headers.has('CF-Connecting-IP')).toBe(false);
   });
 
+  // The router takes it as the request ID, unchecked: only Cloudflare may set it, and there is no Cloudflare here.
+  it('removes a CF-Ray the client sent', () => {
+    expect(through({ 'CF-Ray': 'chosen by the client' }).headers.has('CF-Ray')).toBe(false);
+  });
+
   it('uses https when X-Forwarded-Proto says so', () => {
     expect(through({ 'X-Forwarded-Proto': 'https' }).url).toBe('https://h.example.test/a?b=1');
     expect(through({}).url).toBe(URL_);

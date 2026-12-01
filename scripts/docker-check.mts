@@ -257,6 +257,19 @@ const checks: Array<[string, () => Promise<void>]> = [
     }
   ],
   [
+    'names that resolve to link-local or cloud metadata addresses are not connected to',
+    async () => {
+      const hosts = ['link.internal', 'cloud.internal']; // see docker/test/compose.test.yml
+      await saveConfig({ version: '1.0', routes: hosts.map(host => route(`/${host}`, { target: `http://${host}` })) });
+      for (const host of hosts) {
+        const res = await fetch(`${HTTP}/${host}/x`, { signal: AbortSignal.timeout(5000) });
+        assert.equal(res.status, 503, host);
+      }
+      const logs = compose(['logs', '--no-log-prefix', 'edgeroute']);
+      for (const host of hosts) assert.ok(logs.includes(`connecting to ${host}:80 is not allowed`), host);
+    }
+  ],
+  [
     'rate limit ignores spoofed addresses',
     async () => {
       await saveConfig({

@@ -9,7 +9,7 @@ const config :Workerd.Config = (
     # Outbound requests: public and private addresses, never link-local or cloud metadata.
     (name = "internet", network = (
       allow = ["public", "private"],
-      deny = ["169.254.0.0/16", "fe80::/10", "fd00:ec2::/32", "fd20:ce::/32"],
+      deny = ["169.254.0.0/16", "fe80::/10", "fd00:ec2::/32", "fd20:ce::/32", "100.100.100.200/32"],
       tlsOptions = (trustBrowserCas = true),
     )),
   ],

@@ -11,6 +11,8 @@ export function fromProxy(request: Request): Request {
   const ip = request.headers.get('X-Forwarded-For')?.split(',').pop()?.trim();
   if (ip) out.headers.set('CF-Connecting-IP', ip);
   else out.headers.delete('CF-Connecting-IP');
+  // The router falls back to it for the request ID without checking it, so a client's own must not get in.
+  out.headers.delete('cf-ray');
   return out;
 }
 
