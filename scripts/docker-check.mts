@@ -321,6 +321,35 @@ const checks: Array<[string, () => Promise<void>]> = [
     }
   ],
   [
+    "CaddyUI is local only, and Caddy's control port is on a network of its own",
+    async () => {
+      const config = compose(['-f', 'docker-compose.caddyui.yml', '--profile', 'monitoring', 'config', '--format', 'json']);
+      const { services } = JSON.parse(config) as {
+        services: Record<
+          string,
+          {
+            environment: Record<string, string>;
+            networks: Record<string, { aliases?: string[] } | null>;
+            ports?: { host_ip?: string }[];
+            volumes: { source: string; target: string }[];
+          }
+        >;
+      };
+      const { caddy, caddyui, edgeroute } = services;
+      assert.deepEqual(Object.keys(edgeroute!.networks), ['edge']);
+      // The admin API has no login: Caddy listens for it on the name that exists on `control` only.
+      assert.equal(caddy!.environment.CADDY_ADMIN, 'caddy-control:2019');
+      assert.deepEqual(caddy!.networks.control?.aliases, ['caddy-control']);
+      assert.equal(caddyui!.environment.CADDY_ADMIN_URL, 'http://caddy-control:2019');
+      assert.deepEqual(
+        caddyui!.ports?.map(port => port.host_ip),
+        ['127.0.0.1']
+      );
+      // Its own config volume: the default setup's saved config would keep the admin API on loopback.
+      assert.equal(caddy!.volumes.find(volume => volume.target === '/config')?.source, 'caddyui_caddy_config');
+    }
+  ],
+  [
     'only Caddy publishes ports, and Docker files keep LF endings',
     async () => {
       const { services } = JSON.parse(compose(['config', '--format', 'json'])) as { services: Record<string, { ports?: unknown[] }> };

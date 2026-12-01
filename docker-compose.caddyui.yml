@@ -1,0 +1,55 @@
+# Optional: manage Caddy in a browser with CaddyUI, on http://127.0.0.1:8081 (docs/DOCKER.md).
+# docker compose -f docker-compose.yml -f docker-compose.caddyui.yml up -d --build
+# Caddy then takes its config from CaddyUI: docker/Caddyfile, SITE_ADDRESS and TLS_DIRECTIVE are not used.
+services:
+  caddy:
+    # From the CaddyUI README: start empty the first time, then resume whatever CaddyUI last loaded.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /config/caddy
+        [ -f /config/caddy/autosave.json ] || echo '{}' > /config/caddy/autosave.json
+        exec caddy run --resume
+    environment:
+      # The admin API has no login. This name exists on `control` only, so Caddy listens for it there only.
+      CADDY_ADMIN: caddy-control:2019
+    volumes:
+      # Not the default setup's volume: its saved config keeps the admin API on loopback.
+      - caddyui_caddy_config:/config
+    networks:
+      control:
+        aliases: [caddy-control]
+
+  caddyui:
+    image: applegater/caddyui:v2.68.22
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    depends_on: [caddy]
+    environment:
+      CADDY_ADMIN_URL: http://caddy-control:2019
+      CADDYUI_SYNC_ON_START: "1"
+    ports:
+      - 127.0.0.1:8081:8080
+    volumes:
+      - caddyui_data:/data
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    # `edge` lets its upstream checks reach Edgeroute.
+    networks: [control, edge]
+
+  # With the monitoring profile: Caddy's metrics are on its admin port here (switch HTTP metrics on in CaddyUI).
+  alloy:
+    environment:
+      CADDY_METRICS_ADDRESS: caddy-control:2019
+    networks: [control]
+
+networks:
+  control:
+
+volumes:
+  caddyui_data:
+  caddyui_caddy_config:
