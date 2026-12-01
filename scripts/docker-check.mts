@@ -26,6 +26,8 @@ for (const name of [
   'REQUEST_TIMEOUT',
   'CACHE_TTL',
   'LOG_SUCCESS_SAMPLE',
+  'OTEL_EXPORTER_OTLP_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_HEADERS',
   'SITE_ADDRESS',
   'TLS_DIRECTIVE',
   'HTTP_PORT',
@@ -106,6 +108,10 @@ function signed(path: string): Record<string, string> {
   const ua = 'docker-check';
   const token = createHmac('sha256', AUTH_SALT).update(`${ts}|GET|${path}||${ua}|${nonce}`).digest('hex');
   return { 'X-Auth-Token': token, 'X-Timestamp': ts, 'X-Nonce': nonce, 'X-Body-Hash': '', 'User-Agent': ua };
+}
+
+interface DataPoint {
+  attributes: Array<{ key: string; value: { stringValue?: string; intValue?: string } }>;
 }
 
 const checks: Array<[string, () => Promise<void>]> = [
@@ -197,6 +203,23 @@ const checks: Array<[string, () => Promise<void>]> = [
         logs.split('\n').some(l => l.includes('"matchedPrefix"') && l.includes('"status":200')),
         'no success log line'
       );
+    }
+  ],
+  [
+    'OpenTelemetry metrics are exported',
+    async () => {
+      compose(['exec', '-T', 'edgeroute', 'curl', '-fsS', 'http://127.0.0.1:8788/']); // the timer's call, now
+      const sent = (await (await get('/echo/otlp')).json()) as {
+        authorization?: string;
+        body: { resourceMetrics: Array<{ scopeMetrics: Array<{ metrics: Array<{ histogram: { dataPoints: DataPoint[] } }> }> }> };
+      } | null;
+      assert.ok(sent, 'the collector received nothing');
+      assert.equal(sent.authorization, 'Bearer check-token');
+      const seen = sent.body.resourceMetrics[0]!.scopeMetrics[0]!.metrics[0]!.histogram.dataPoints.map(p => {
+        const attrs = Object.fromEntries(p.attributes.map(a => [a.key, a.value.stringValue ?? a.value.intValue]));
+        return `${attrs['edgeroute.route']} ${attrs['http.response.status_code']}`;
+      });
+      for (const expected of ['/echo 200', '/secure 200', '/secure 401']) assert.ok(seen.includes(expected), `${expected} not in ${seen}`);
     }
   ],
   [

@@ -1,8 +1,24 @@
-// Backend used by scripts/docker-check.mts: echoes the request, streams, and greets over WebSocket.
+// Backend used by scripts/docker-check.mts: echoes the request, streams, greets over WebSocket, and stands in for an
+// OpenTelemetry collector.
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
+let otlp = null; // the last metrics export received
+
 const server = createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/v1/metrics') {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', () => {
+      otlp = { authorization: req.headers.authorization, body: JSON.parse(body) };
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
+    });
+    return;
+  }
+  if (req.url === '/otlp') {
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(otlp));
+    return;
+  }
   if (req.url?.endsWith('/stream')) {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     let n = 0;

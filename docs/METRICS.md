@@ -1,6 +1,8 @@
 # Metrics and alerts
 
-Each finished request writes one Analytics Engine data point to the `METRICS` binding (dataset `proxy_metrics` in production, `proxy_metrics_staging` in staging). A missing binding or a failed write never affects a request.
+The Docker version has no Analytics Engine: see [Self-hosted](#self-hosted-docker-opentelemetry).
+
+On Cloudflare, each finished request writes one Analytics Engine data point to the `METRICS` binding (dataset `proxy_metrics` in production, `proxy_metrics_staging` in staging). A missing binding or a failed write never affects a request.
 
 | Field | Content |
 |---|---|
@@ -41,3 +43,27 @@ Suggested starting thresholds: alert when `HMAC_VERIFICATION_FAILED` or `RATE_LI
 ## Manual steps
 
 Nothing to create in advance. After the next deploy of each environment, check that data arrives (Dashboard, Workers, Analytics Engine, or run the first query). Local dev and tests use the `proxy_metrics_dev` dataset name and need no setup.
+
+## Self-hosted (Docker): OpenTelemetry
+
+Off by default. Set these in `.env`, then run `docker compose up -d`:
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318   # OTLP/HTTP base URL; /v1/metrics is added
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20TOKEN  # optional: name=value,name2=value2, URL-encoded values
+```
+
+Edgeroute sends OTLP over HTTP as JSON (not gRPC) about once a minute. Use `https` for a receiver outside your own network. A receiver on the Docker host is `http://host.docker.internal:4318`, and it must listen on an address containers can reach. Link-local addresses are refused.
+
+One metric, `edgeroute.request.duration`: a cumulative histogram in seconds of the time until the response headers, for the same requests Cloudflare records. Its count is the number of requests. `service.name` is `edgeroute`.
+
+| Attribute | Content |
+|---|---|
+| `http.request.method` | method; unusual ones are `_OTHER` |
+| `http.response.status_code` | status |
+| `edgeroute.route` | route prefix, when a route matched |
+| `edgeroute.outcome` | audit type, absent for a normal proxied response |
+| `edgeroute.backend` | backend origin (no path) |
+| `edgeroute.key_id` | `X-Key-Id` of a verified signature (`AUTH_SUCCESS` only) |
+
+Totals start again when the container restarts, and up to the last minute before a stop is not sent. A failed export logs `OTLP metrics export failed` and the next one carries the same totals. No path, query string or IP address is sent. Only metrics: no traces or logs.

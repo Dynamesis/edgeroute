@@ -27,6 +27,8 @@ services:
       REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-}
       CACHE_TTL: ${CACHE_TTL:-}
       LOG_SUCCESS_SAMPLE: ${LOG_SUCCESS_SAMPLE:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     volumes:
       - edgeroute_data:/data
     extra_hosts:

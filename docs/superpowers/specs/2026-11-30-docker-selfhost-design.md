@@ -14,6 +14,7 @@ Run Edgeroute on your own server with Docker, behind Caddy, with your own TLS ce
 - Routing, request signing, device keys, strict replay, rate limits, failover, health checks, WebSockets, streaming and the admin API behave as on Cloudflare.
 - Optional monitoring: Grafana Alloy, Loki, Prometheus and Grafana.
 - Optional CaddyUI for managing Caddy in a browser.
+- OpenTelemetry metrics from Edgeroute over OTLP/HTTP, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set (added 2026-12-01; see [METRICS.md](../../METRICS.md#self-hosted-docker-opentelemetry)).
 
 ## Not in this version
 

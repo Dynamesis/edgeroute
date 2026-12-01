@@ -38,6 +38,8 @@ const main :Workerd.Worker = (
     (name = "REQUEST_TIMEOUT", fromEnvironment = "REQUEST_TIMEOUT"),
     (name = "CACHE_TTL", fromEnvironment = "CACHE_TTL"),
     (name = "LOG_SUCCESS_SAMPLE", fromEnvironment = "LOG_SUCCESS_SAMPLE"),
+    (name = "OTEL_EXPORTER_OTLP_ENDPOINT", fromEnvironment = "OTEL_EXPORTER_OTLP_ENDPOINT"),
+    (name = "OTEL_EXPORTER_OTLP_HEADERS", fromEnvironment = "OTEL_EXPORTER_OTLP_HEADERS"),
   ],
   durableObjectNamespaces = [(className = "ReplayGuard", uniqueKey = "edgeroute-replay", enableSql = true)],
   durableObjectStorage = (localDisk = "do"),
