@@ -39,6 +39,8 @@ for (const name of [
   'HTTP_PORT',
   'HTTPS_PORT',
   'CERTS_DIR',
+  'CADDY_METRICS_ADDRESS',
+  'GRAFANA_PASSWORD',
   'COMPOSE_FILE',
   'COMPOSE_PROFILES'
 ])
