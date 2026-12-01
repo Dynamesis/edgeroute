@@ -33,7 +33,7 @@ services:
       - edgeroute_data:/data
     extra_hosts:
       - host.docker.internal:host-gateway
-    networks: [edge, monitoring]
+    networks: [edge]
 
   caddy:
     image: caddy:2.11.9-alpine
@@ -54,7 +54,7 @@ services:
       - ${CERTS_DIR:-./certs}:/certs:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [edge, monitoring]
+    networks: [edge]
 
   # Monitoring, only with: docker compose --profile monitoring up -d (docs/DOCKER.md).
   alloy:
@@ -67,9 +67,10 @@ services:
       CADDY_METRICS_ADDRESS: ${CADDY_METRICS_ADDRESS:-caddy:2020}
     volumes:
       - ./docker/monitoring/config.alloy:/etc/alloy/config.alloy:ro
-      # Read access to the Docker API is wide access to the host: it is how Alloy reads the logs.
+      # How Alloy reads the logs. This is full control of Docker, so root on the host: ":ro" does not limit the API.
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    networks: [monitoring]
+    # The only service on both: Edgeroute and Caddy reach it, but not Loki or Prometheus (neither has a login).
+    networks: [edge, monitoring]
 
   loki:
     image: grafana/loki:3.7.11

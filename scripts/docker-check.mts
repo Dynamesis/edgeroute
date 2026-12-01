@@ -308,6 +308,19 @@ const checks: Array<[string, () => Promise<void>]> = [
     }
   ],
   [
+    'Edgeroute and Caddy share no network with the monitoring stores',
+    async () => {
+      const { services } = JSON.parse(compose(['--profile', 'monitoring', 'config', '--format', 'json'])) as {
+        services: Record<string, { networks: Record<string, unknown> }>;
+      };
+      // Loki and Prometheus have no login, and Edgeroute forwards requests: only Alloy bridges the two sides.
+      const on = (name: string) => Object.keys(services[name]!.networks).sort().join();
+      for (const name of ['edgeroute', 'caddy']) assert.equal(on(name), 'edge', name);
+      for (const name of ['loki', 'prometheus', 'grafana']) assert.equal(on(name), 'monitoring', name);
+      assert.equal(on('alloy'), 'edge,monitoring');
+    }
+  ],
+  [
     'only Caddy publishes ports, and Docker files keep LF endings',
     async () => {
       const { services } = JSON.parse(compose(['config', '--format', 'json'])) as { services: Record<string, { ports?: unknown[] }> };
