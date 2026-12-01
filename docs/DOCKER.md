@@ -149,13 +149,13 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318   # Edgeroute's own metrics
 ```
 
 ```bash
-docker compose --profile monitoring up -d
-docker compose --profile monitoring down      # stop everything, including monitoring
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml down      # stop everything, including monitoring
 ```
 
-Add `COMPOSE_PROFILES=monitoring` to `.env` to leave out `--profile` every time.
+To leave out the `-f` options every time, set `COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml` in `.env` (on Windows, separate with `;`).
 
-- **Alloy mounts the Docker socket** to read the logs. That is full control of Docker, which means root on the server (`:ro` does not limit it). Do not run this profile if that is not acceptable.
+- **Alloy mounts the Docker socket** to read the logs. That is full control of Docker, which means root on the server (`:ro` does not limit it). Do not run monitoring if that is not acceptable.
 - Grafana is on `http://127.0.0.1:3000`, user `admin`. From another machine, use a tunnel: `ssh -L 3000:127.0.0.1:3000 you@server`. The password is applied only when Grafana first starts; change it in Grafana afterwards. While it is empty, Grafana keeps restarting.
 - There are no ready-made dashboards yet. In Explore, try `{service="edgeroute"}` (Loki), and `edgeroute_request_duration_seconds_count` or `caddy_http_requests_total` (Prometheus).
 
@@ -177,8 +177,8 @@ Use both `-f` options in every later command, or set `COMPOSE_FILE=docker-compos
 - `docker/Caddyfile`, `SITE_ADDRESS` and `TLS_DIRECTIVE` are not used: set sites and certificates in CaddyUI. Your files are at `/certs`, and CaddyUI (user id 10001) must be able to read them. Caddy is the official image, so CaddyUI features that need extra Caddy modules do not work.
 - Caddy's control port has no login. It listens only on the `control` network, shared by Caddy, CaddyUI and Alloy. Add nothing else to that network.
 - With the default options a visitor's own `X-Forwarded-For` is ignored. Check this again if you change header or trusted-proxy options.
-- With the monitoring profile, Caddy's health metrics arrive automatically; switch request metrics on in CaddyUI.
-- Back to the Caddyfile: remove `COMPOSE_FILE` if you set it, then `docker compose up -d --remove-orphans`.
+- With [monitoring](#monitoring) too, add its `-f` option and set `CADDY_METRICS_ADDRESS=caddy-control:2019` in `.env`, or Caddy's metrics are missing. Switch request metrics on in CaddyUI.
+- Back to the Caddyfile: take `docker-compose.caddyui.yml` out of `COMPOSE_FILE` if you set it, remove `CADDY_METRICS_ADDRESS`, then `docker compose up -d --remove-orphans`.
 
 ## Differences from Cloudflare
 
@@ -218,4 +218,4 @@ git pull
 docker compose up -d --build
 ```
 
-With monitoring or CaddyUI, add the same `--profile` or `-f` options (or set them in `.env`). Image versions are pinned in the Compose files.
+With monitoring or CaddyUI, add the same `-f` options (or set `COMPOSE_FILE` in `.env`). Image versions are pinned in the Compose files.

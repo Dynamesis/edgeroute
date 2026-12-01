@@ -321,22 +321,27 @@ const checks: Array<[string, () => Promise<void>]> = [
     }
   ],
   [
-    'Edgeroute and Caddy share no network with the monitoring stores',
+    'monitoring is a file of its own, and Edgeroute and Caddy share no network with its stores',
     async () => {
-      const { services } = JSON.parse(compose(['--profile', 'monitoring', 'config', '--format', 'json'])) as {
+      const names = compose(['--profile', '*', 'config', '--services']).trim().split(/\s+/).sort();
+      assert.deepEqual(names, ['caddy', 'edgeroute', 'testbackend']);
+      const { services } = JSON.parse(compose(['-f', 'docker-compose.monitoring.yml', 'config', '--format', 'json'])) as {
         services: Record<string, { networks: Record<string, unknown> }>;
       };
       // Loki and Prometheus have no login, and Edgeroute forwards requests: only Alloy bridges the two sides.
       const on = (name: string) => Object.keys(services[name]!.networks).sort().join();
       for (const name of ['edgeroute', 'caddy']) assert.equal(on(name), 'edge', name);
       for (const name of ['loki', 'prometheus', 'grafana']) assert.equal(on(name), 'monitoring', name);
-      assert.equal(on('alloy'), 'edge,monitoring');
+      // `control` is for CaddyUI: Alloy reads Caddy's metrics from the admin port there.
+      assert.equal(on('alloy'), 'control,edge,monitoring');
     }
   ],
   [
     "CaddyUI is local only, and Caddy's control port is on a network of its own",
     async () => {
-      const config = compose(['-f', 'docker-compose.caddyui.yml', '--profile', 'monitoring', 'config', '--format', 'json']);
+      const caddyUi = ['-f', 'docker-compose.caddyui.yml'];
+      compose([...caddyUi, 'config', '--quiet']); // works without monitoring
+      const config = compose(['-f', 'docker-compose.monitoring.yml', ...caddyUi, 'config', '--format', 'json']);
       const { services } = JSON.parse(config) as {
         services: Record<
           string,

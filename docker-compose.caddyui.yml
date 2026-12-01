@@ -42,12 +42,6 @@ services:
     # cannot see Edgeroute; Caddy does the proxying and can.
     networks: [control]
 
-  # With the monitoring profile: Caddy's metrics are on its admin port here (switch HTTP metrics on in CaddyUI).
-  alloy:
-    environment:
-      CADDY_METRICS_ADDRESS: caddy-control:2019
-    networks: [control]
-
 networks:
   control:
 

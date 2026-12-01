@@ -56,72 +56,10 @@ services:
       - caddy_config:/config
     networks: [edge]
 
-  # Monitoring, only with: docker compose --profile monitoring up -d (docs/DOCKER.md).
-  alloy:
-    image: grafana/alloy:v1.22.0
-    profiles: [monitoring]
-    restart: unless-stopped
-    logging: *logging
-    environment:
-      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
-      CADDY_METRICS_ADDRESS: ${CADDY_METRICS_ADDRESS:-caddy:2020}
-    volumes:
-      - ./docker/monitoring/config.alloy:/etc/alloy/config.alloy:ro
-      # How Alloy reads the logs. This is full control of Docker, so root on the host: ":ro" does not limit the API.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    # The only service on both: Edgeroute and Caddy reach it, but not Loki or Prometheus (neither has a login).
-    networks: [edge, monitoring]
-
-  loki:
-    image: grafana/loki:3.7.11
-    profiles: [monitoring]
-    restart: unless-stopped
-    logging: *logging
-    command: [-config.file=/etc/loki/config.yml]
-    volumes:
-      - ./docker/monitoring/loki.yml:/etc/loki/config.yml:ro
-      - loki_data:/loki
-    networks: [monitoring]
-
-  prometheus:
-    image: prom/prometheus:v3.16.0
-    profiles: [monitoring]
-    restart: unless-stopped
-    logging: *logging
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=15d
-      - --web.enable-remote-write-receiver
-    volumes:
-      - prometheus_data:/prometheus
-    networks: [monitoring]
-
-  grafana:
-    image: grafana/grafana:13.3.2
-    profiles: [monitoring]
-    restart: unless-stopped
-    logging: *logging
-    entrypoint: [/bin/sh, -c]
-    command:
-      - if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then echo "Set GRAFANA_PASSWORD in .env"; exit 1; fi; exec /run.sh
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
-    ports:
-      - 127.0.0.1:3000:3000
-    volumes:
-      - ./docker/monitoring/grafana-datasources.yml:/etc/grafana/provisioning/datasources/edgeroute.yml:ro
-      - grafana_data:/var/lib/grafana
-    networks: [monitoring]
-
 networks:
   edge:
-  monitoring:
 
 volumes:
   edgeroute_data:
   caddy_data:
   caddy_config:
-  loki_data:
-  prometheus_data:
-  grafana_data:

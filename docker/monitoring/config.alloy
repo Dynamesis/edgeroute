@@ -35,7 +35,7 @@ loki.write "default" {
 	}
 }
 
-// Caddy metrics. With CaddyUI they are on Caddy's admin port instead (docker-compose.caddyui.yml).
+// Caddy metrics. With CaddyUI they are on Caddy's admin port instead (CADDY_METRICS_ADDRESS, docs/DOCKER.md).
 prometheus.scrape "caddy" {
 	targets         = [{"__address__" = coalesce(sys.env("CADDY_METRICS_ADDRESS"), "caddy:2020")}]
 	job_name        = "caddy"
