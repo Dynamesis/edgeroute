@@ -38,8 +38,9 @@ services:
     volumes:
       - caddyui_data:/data
       - ${CERTS_DIR:-./certs}:/certs:ro
-    # `edge` lets its upstream checks reach Edgeroute.
-    networks: [control, edge]
+    # Not on `edge`: its first-run setup is open to whoever reaches it first. So its upstream status checks
+    # cannot see Edgeroute; Caddy does the proxying and can.
+    networks: [control]
 
   # With the monitoring profile: Caddy's metrics are on its admin port here (switch HTTP metrics on in CaddyUI).
   alloy:

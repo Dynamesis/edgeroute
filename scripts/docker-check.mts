@@ -337,6 +337,8 @@ const checks: Array<[string, () => Promise<void>]> = [
       };
       const { caddy, caddyui, edgeroute } = services;
       assert.deepEqual(Object.keys(edgeroute!.networks), ['edge']);
+      // Its first-run setup is open to whoever reaches it first, so nothing on Edgeroute's network may.
+      assert.deepEqual(Object.keys(caddyui!.networks), ['control']);
       // The admin API has no login: Caddy listens for it on the name that exists on `control` only.
       assert.equal(caddy!.environment.CADDY_ADMIN, 'caddy-control:2019');
       assert.deepEqual(caddy!.networks.control?.aliases, ['caddy-control']);
