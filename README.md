@@ -26,10 +26,22 @@ Copy `config.example.json` to `config.json` (git-ignored), edit the routes, and 
 
 Use domain names with `https://` for targets, not IP addresses. Routes are matched top to bottom, so put specific prefixes first.
 
+## Docker (self-hosted)
+
+The same Worker runs without Cloudflare, on `workerd` behind Caddy:
+
+```bash
+cp .env.example .env    # set ADMIN_KEY and AUTH_SALT
+docker compose up -d --build --wait
+```
+
+Then load a config through the admin API. HTTPS, settings, monitoring, CaddyUI, backup and the differences from Cloudflare are in [docs/DOCKER.md](docs/DOCKER.md).
+
 ## Documentation
 
 | Page | Contents |
 |---|---|
+| [DOCKER](docs/DOCKER.md) | Self-hosting with Docker |
 | [CONFIGURATION](docs/CONFIGURATION.md) | Route format, URL rewriting, environment variables, rate-limit settings, example configs |
 | [OPERATIONS](docs/OPERATIONS.md) | Deploy, update config, rollback, admin endpoints, logs, errors, troubleshooting |
 | [ENVIRONMENTS](docs/ENVIRONMENTS.md), [CONFIG_AS_CODE](docs/CONFIG_AS_CODE.md) | Staging/production and config in git |
