@@ -3,6 +3,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request as httpsRequest } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TLSSocket } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -11,6 +16,7 @@ process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const ADMIN_KEY = 'check-admin-key'; // test values, as in docker/test/check.env
 const AUTH_SALT = 'check-auth-salt';
 const HTTP = 'http://localhost:18080';
+const HTTPS = 'https://localhost:18443';
 const BACKEND = 'http://testbackend:8080';
 
 // Variables from the shell would override docker/test/check.env, so drop every one the Compose files read.
@@ -108,6 +114,32 @@ function signed(path: string): Record<string, string> {
   const ua = 'docker-check';
   const token = createHmac('sha256', AUTH_SALT).update(`${ts}|GET|${path}||${ua}|${nonce}`).digest('hex');
   return { 'X-Auth-Token': token, 'X-Timestamp': ts, 'X-Nonce': nonce, 'X-Body-Hash': '', 'User-Agent': ua };
+}
+
+/** GET over HTTPS, trusting only the certificate authority `ca`. */
+function getHttps(path: string, ca: Buffer): Promise<{ status?: number; organisation: unknown; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(`${HTTPS}${path}`, { ca, agent: false, timeout: 5000 }, res => {
+      const organisation = (res.socket as TLSSocket).getPeerCertificate().subject.O;
+      let body = '';
+      res.on('data', chunk => (body += chunk));
+      res.on('end', () => resolve({ status: res.statusCode, organisation, body }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('no answer within 5 s')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** Write a self-signed certificate for localhost into `dir`, named as docs/DOCKER.md expects. */
+function makeCertificate(dir: string) {
+  run('docker', [
+    ...['run', '--rm', '-v', `${dir}:/out`, 'alpine/openssl:3.5.9'],
+    ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1'],
+    ...['-subj', '/O=edgeroute-check/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'],
+    ...['-keyout', '/out/privkey.pem', '-out', '/out/fullchain.pem']
+  ]);
 }
 
 interface DataPoint {
@@ -242,6 +274,35 @@ const checks: Array<[string, () => Promise<void>]> = [
       up({ ALLOW_HTTP_TARGETS: '' });
       await waitForHealth();
       assert.equal((await putConfig({ routes: [route('/x')] })).status, 400);
+    }
+  ],
+  [
+    'your own certificate is served, and plain HTTP redirects',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'edgeroute-check-'));
+      try {
+        makeCertificate(dir);
+        up({ CERTS_DIR: dir, SITE_ADDRESS: 'https://localhost', TLS_DIRECTIVE: 'tls /certs/fullchain.pem /certs/privkey.pem' });
+        const ca = readFileSync(join(dir, 'fullchain.pem'));
+        let res: Awaited<ReturnType<typeof getHttps>> | undefined;
+        let last: unknown;
+        for (let i = 0; i < 60 && res?.status !== 200; i++) {
+          try {
+            res = await getHttps('/echo/tls', ca);
+            last = res.status;
+          } catch (e) {
+            last = e;
+          }
+          if (res?.status !== 200) await sleep(500);
+        }
+        assert.ok(res?.status === 200, `HTTPS never answered 200: ${last}`);
+        assert.equal(res.organisation, 'edgeroute-check');
+        const { headers } = JSON.parse(res.body) as { headers: Record<string, string> };
+        assert.equal(headers['x-forwarded-proto'], 'https');
+        assert.equal((await get('/health')).status, 308);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
   ],
   [
