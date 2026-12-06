@@ -1,6 +1,6 @@
 # Documentation index
 
-Browse the docs on the project site: [edgeroute.kalpatarulab.com](https://edgeroute.kalpatarulab.com).
+Browse the docs on the project site: [edgeroute.dynamesis.com](https://edgeroute.dynamesis.com).
 
 | Folder | Contents |
 |---|---|
