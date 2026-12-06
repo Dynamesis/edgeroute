@@ -32,9 +32,9 @@
     "gateway",
     "hono"
   ],
-  "author": "KalpataruLab",
-  "homepage": "https://kalpatarulab.com",
-  "repository": "github:KalpataruLab/edgeroute",
+  "author": "Dynamesis",
+  "homepage": "https://dynamesis.com",
+  "repository": "github:Dynamesis/edgeroute",
   "license": "MIT",
   "dependencies": {
     "hono": "^4.13.16"
