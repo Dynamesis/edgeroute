@@ -54,3 +54,5 @@ pnpm types              # regenerate worker-configuration.d.ts after editing wra
 ## License
 
 MIT
+
+![Repository views](https://profile-views-counter.mdaburaihansrabon.workers.dev/badge/repo/Dynamesis/edgeroute?color=orange)
