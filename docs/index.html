@@ -5,18 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edgeroute: config-driven edge routing on Cloudflare Workers</title>
 <meta name="description" content="Edgeroute is a Cloudflare Worker built with Hono that routes requests to backends by path prefix, with weighted load balancing, failover, HMAC signing and edge caching.">
+<link rel="icon" href="assets/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/dynamesis-app-icon-180.png">
+<meta name="theme-color" content="#0F1115">
+<meta property="og:title" content="Edgeroute by Dynamesis">
+<meta property="og:description" content="Config-driven edge routing on Cloudflare Workers.">
+<meta property="og:image" content="https://edgeroute.dynamesis.com/assets/dynamesis-website-hero-1920x720.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fff;--fg:#14171f;--mut:#5b6472;--line:#e3e6ec;--acc:#e2590f;--card:#f7f8fa;--code:#0f1420;--codefg:#e6e9f0}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1017;--fg:#e8ebf2;--mut:#99a2b3;--line:#232937;--acc:#ff7a33;--card:#141924;--code:#070a10}}
+:root{--bg:#fff;--fg:#111318;--mut:#5b616b;--line:#e6e7ea;--acc:#FF4D2E;--card:#FFF7F3;--code:#0F1115;--codefg:#eef0f3}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1115;--fg:#eef0f3;--mut:#9aa0aa;--line:#23262c;--card:#171a1f;--code:#08090c}}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+body{margin:0;font:16px/1.6 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 .w{max-width:960px;margin:0 auto;padding:0 24px}
 nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
 nav b{font-size:18px;letter-spacing:-.02em}
 nav a{color:var(--mut);text-decoration:none;margin-left:20px;font-size:14px}
-nav a:hover{color:var(--acc)}
+nav a:hover{color:var(--fg);text-decoration:underline solid var(--acc) 2px;text-underline-offset:4px}
 h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.1;letter-spacing:-.03em;margin:56px 0 16px}
 h1 em{font-style:normal;color:var(--acc)}
+h1,h2,h3,nav b{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:600}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{height:26px;width:auto;display:block}
+.brand b{border-left:1px solid var(--line);padding-left:14px}
+nav{flex-wrap:wrap;gap:12px}
+footer img{height:26px;width:auto;display:block;margin-bottom:12px}
 .lead{font-size:1.2rem;color:var(--mut);max-width:620px}
 .btns{margin:28px 0 8px;display:flex;gap:12px;flex-wrap:wrap}
 .btn{padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--fg)}
@@ -28,7 +44,7 @@ h2{font-size:1.5rem;letter-spacing:-.02em;margin:64px 0 20px}
 .c h3{margin:0 0 6px;font-size:1.02rem}
 .c p{margin:0;color:var(--mut);font-size:.94rem}
 .d a{display:block;padding:12px 0;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}
-.d a:hover{color:var(--acc)}
+.d a:hover{text-decoration:underline solid var(--acc) 2px;text-underline-offset:4px}
 .d span{color:var(--mut);font-size:.9rem;margin-left:8px}
 footer{margin:72px 0 40px;padding-top:20px;border-top:1px solid var(--line);color:var(--mut);font-size:.9rem}
 footer a{color:var(--mut)}
@@ -36,7 +52,7 @@ footer a{color:var(--mut)}
 </head>
 <body>
 <div class="w">
-<nav><b>Edgeroute</b><div><a href="#features">Features</a><a href="#start">Quick start</a><a href="#docs">Docs</a><a href="https://github.com/Dynamesis/edgeroute">GitHub</a></div></nav>
+<nav><span class="brand"><a href="https://dynamesis.com" style="margin:0"><picture><source srcset="assets/dynamesis-logo-dark.svg" media="(prefers-color-scheme:dark)"><img src="assets/dynamesis-logo-light.svg" alt="Dynamesis"></picture></a><b>Edgeroute</b></span><div><a href="#features">Features</a><a href="#start">Quick start</a><a href="#docs">Docs</a><a href="https://github.com/Dynamesis/edgeroute">GitHub</a></div></nav>
 
 <h1>Config-driven <em>edge routing</em> on Cloudflare Workers.</h1>
 <p class="lead">One Worker in front of your backends. Routes live in KV, so changing them needs no redeploy. Built with Hono, streaming by default, running on Cloudflare's edge.</p>
@@ -71,7 +87,7 @@ pnpm test</pre>
 <a href="https://github.com/Dynamesis/edgeroute/blob/main/docs/ARCHITECTURE.md">Architecture<span>how a request flows</span></a>
 </div>
 
-<footer>MIT licensed. Made by <a href="https://github.com/Dynamesis">Dynamesis</a>.</footer>
+<footer><picture><source srcset="assets/dynamesis-logo-dark.svg" media="(prefers-color-scheme:dark)"><img src="assets/dynamesis-logo-light.svg" alt="Dynamesis"></picture>MIT licensed. Made by <a href="https://dynamesis.com">Dynamesis</a>.</footer>
 </div>
 </body>
 </html>
