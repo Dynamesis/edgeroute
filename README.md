@@ -1,5 +1,7 @@
 # Edgeroute
 
+![Repository views](https://counter.dynamesis.com/badge/repo/Dynamesis/edgeroute?color=orange)
+
 *Config-driven edge routing on Cloudflare Workers.* By [Dynamesis](https://dynamesis.com). Website: [edgeroute.dynamesis.com](https://edgeroute.dynamesis.com).
 
 Edgeroute is a Cloudflare Worker (Hono) that routes requests to backend services by path prefix. Routes live in KV, so config changes need no redeploy.
@@ -54,5 +56,3 @@ pnpm types              # regenerate worker-configuration.d.ts after editing wra
 ## License
 
 MIT
-
-![Repository views](https://profile-views-counter.mdaburaihansrabon.workers.dev/badge/repo/Dynamesis/edgeroute?color=orange)
