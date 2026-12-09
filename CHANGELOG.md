@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased (v1.1.0)
+## v1.1.0
 
-- Docker self-host with workerd and Caddy, optional Prometheus/Grafana monitoring (branch `self-hosted`, merged separately).
+- Docker self-host with workerd and Caddy, optional CaddyUI, optional Prometheus/Grafana monitoring (separate Compose files).
+- `idempotencyTtl`: per-route replay of the stored response for an identical POST/PUT/PATCH (method, URL, body), kept in KV. Off by default; the caller is not part of the key, see `docs/IDEMPOTENCY.md`.
 
 ## v1.0.0
 
