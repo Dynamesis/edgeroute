@@ -48,7 +48,8 @@ Then load a config through the admin API. HTTPS, settings, monitoring, CaddyUI, 
 | [OPERATIONS](docs/OPERATIONS.md) | Deploy, update config, rollback, admin endpoints, logs, errors, troubleshooting |
 | [ENVIRONMENTS](docs/ENVIRONMENTS.md), [CONFIG_AS_CODE](docs/CONFIG_AS_CODE.md) | Staging/production and config in git |
 | [ARCHITECTURE](docs/ARCHITECTURE.md), [SECURITY_DIAGRAM](docs/SECURITY_DIAGRAM.md) | How requests flow and where checks happen |
-| [ROADMAP](docs/ROADMAP.md) | Open and finished work |
+| [ROADMAP](docs/ROADMAP.md) | v1.1.0 plan and work finished before v1.0.0 |
+| [CHANGELOG](CHANGELOG.md) | Release history |
 
 The project site is [edgeroute.dynamesis.com](https://edgeroute.dynamesis.com). The full index is [docs/README.md](docs/README.md).
 
