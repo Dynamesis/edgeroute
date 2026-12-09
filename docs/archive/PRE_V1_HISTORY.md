@@ -1,6 +1,10 @@
-# v3.0.0 release notes
+# Pre-v1.0.0 history
 
-Everything since v2.2.0 (about 70 commits, PRs #20 to #48). Nothing was deployed from this work: the first deploy of each environment applies the changes below.
+The work before the v1.0.0 release. The v2.2.0 and v3.0.0 labels below are internal development milestones, not published releases.
+
+## Milestone v3.0.0 notes
+
+Everything since the v2.2.0 milestone (about 70 commits, PRs #20 to #48). Nothing was deployed from this work: the first deploy of each environment applies the changes below.
 
 ## Upgrade notes (read first)
 
