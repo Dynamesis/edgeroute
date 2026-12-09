@@ -7,6 +7,7 @@ export interface Route {
   target: string; // single backend, or the first of `targets` (filled in by validateConfig)
   targets?: Array<string | { url: string; weight?: number }>; // several backends: weighted pick, failover for GET/HEAD
   cacheTtl?: number; // Optional: edge-cache successful GET responses for this many seconds (not allowed with hmacRequired)
+  idempotencyTtl?: number; // Optional: replay the stored 2xx response of an identical POST/PUT/PATCH (method, URL, body) for this many seconds (60 to 86400, stored in KV)
   timeoutMs?: number; // Optional: backend timeout for this route (default: REQUEST_TIMEOUT)
   methods?: string[]; // Optional: only these methods on this route; others get 405
   stripPrefix?: boolean; // Optional: false keeps the matched prefix in the backend path (default: true, strip it)
@@ -160,6 +161,12 @@ export function validateConfig(raw: unknown, opts: { allowHttpTargets?: boolean 
       }
       // A shared cache must never serve one caller's authenticated response to another.
       if (r.hmacRequired) throw new Error(`Invalid config: route ${r.prefix} cannot combine cacheTtl with hmacRequired`);
+    }
+    if (r.idempotencyTtl !== undefined) {
+      // 60 s is the smallest expiration KV accepts.
+      if (typeof r.idempotencyTtl !== 'number' || !(r.idempotencyTtl >= 60) || r.idempotencyTtl > 86400) {
+        throw new Error(`Invalid config: route ${r.prefix} idempotencyTtl must be a number of seconds between 60 and 86400`);
+      }
     }
     validateRouteOptions(r);
     if (r.websocket) {

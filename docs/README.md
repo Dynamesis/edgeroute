@@ -9,7 +9,7 @@ Browse the docs on the project site: [edgeroute.dynamesis.com](https://edgeroute
 | [CONFIGURATION](CONFIGURATION.md), [OPERATIONS](OPERATIONS.md) | Config reference; deploy, admin, errors, logs, troubleshooting |
 | [DOCKER](DOCKER.md) | Self-hosting with Docker: HTTPS, config, monitoring, CaddyUI, backup |
 | `ARCHITECTURE.md`, `SECURITY_DIAGRAM.md`, `RATE_LIMITING_IMPLEMENTATION.md` | How the proxy works |
-| [ENVIRONMENTS](ENVIRONMENTS.md), [CONFIG_AS_CODE](CONFIG_AS_CODE.md), [LOAD_BALANCING](LOAD_BALANCING.md), [EDGE_CACHE](EDGE_CACHE.md), [KEY_ROTATION](KEY_ROTATION.md), [BACKEND_LOCKDOWN](BACKEND_LOCKDOWN.md), [METRICS](METRICS.md), [CLOUDFLARE_CHANGES](CLOUDFLARE_CHANGES.md) | Feature and setup pages |
+| [ENVIRONMENTS](ENVIRONMENTS.md), [CONFIG_AS_CODE](CONFIG_AS_CODE.md), [LOAD_BALANCING](LOAD_BALANCING.md), [EDGE_CACHE](EDGE_CACHE.md), [IDEMPOTENCY](IDEMPOTENCY.md), [KEY_ROTATION](KEY_ROTATION.md), [BACKEND_LOCKDOWN](BACKEND_LOCKDOWN.md), [METRICS](METRICS.md), [CLOUDFLARE_CHANGES](CLOUDFLARE_CHANGES.md) | Feature and setup pages |
 | `ROADMAP.md`, `FUTURE_PLANS.md`, `PR_CHECKLIST.md` | Roadmap and pre-merge checklist |
 | [`archive/`](archive/) | Historical session reports |
 

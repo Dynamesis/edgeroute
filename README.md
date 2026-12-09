@@ -11,7 +11,7 @@ Edgeroute is a Cloudflare Worker (Hono) that routes requests to backend services
 - First-match-wins prefix routing, with query strings preserved and the prefix stripped.
 - Several targets per route: weighted pick, failover for GET/HEAD, per-route circuit breaker ([LOAD_BALANCING](docs/LOAD_BALANCING.md)).
 - Optional HMAC request signing with key rotation ([hmac/](docs/hmac/), [KEY_ROTATION](docs/KEY_ROTATION.md)).
-- Per-IP rate limiting ([RATE_LIMITING_IMPLEMENTATION](docs/RATE_LIMITING_IMPLEMENTATION.md)) and optional edge caching of GET responses ([EDGE_CACHE](docs/EDGE_CACHE.md)).
+- Per-IP rate limiting ([RATE_LIMITING_IMPLEMENTATION](docs/RATE_LIMITING_IMPLEMENTATION.md)) and optional edge caching of GET responses ([EDGE_CACHE](docs/EDGE_CACHE.md)) and per-route replay of duplicate POST/PUT/PATCH requests ([IDEMPOTENCY](docs/IDEMPOTENCY.md)).
 - Config cached in memory and refreshed in the background (stale-while-revalidate), so no request waits on KV.
 - Streaming request and response bodies, 120 s default timeout, generic 503/504/500 JSON errors with a `requestId`.
 - Structured JSON logs and optional Analytics Engine metrics ([METRICS](docs/METRICS.md)).
