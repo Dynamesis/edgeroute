@@ -1,37 +1,27 @@
 # Roadmap
 
-Planned improvements for the proxy load balancer, from the code audit and the v2.2.0 review. Items marked **Done** are implemented. Items are ordered by value within each section; priorities are suggestions, not commitments.
+Edgeroute is at v1.0.0. This page lists the plan for **v1.1.0** and, at the bottom, everything finished before v1.0.0 (see also `docs/archive/PRE_V1_HISTORY.md`). Priorities are suggestions, not commitments.
 
 Related: `docs/AUDIT_REPORT.md` (findings), `docs/CLOUDFLARE_CHANGES.md` (manual Cloudflare steps), `docs/FUTURE_PLANS.md` (Turnstile rollout).
 
-## Suggested order
+## v1.1.0 plan
 
-1. ~~Integration tests~~ (done)
-2. ~~Staging and production environments~~ (done)
-3. ~~Config as code with validation~~ (done)
-4. ~~Load balancing with failover and retries~~ (done)
-5. ~~Metrics, alerts and HMAC key rotation~~ (done)
+1. **Docker self-host** (branch `self-hosted`): run Edgeroute with workerd + Caddy, with optional Prometheus/Grafana monitoring, for teams that do not use Cloudflare. Merged in its own PR.
+2. **Request de-duplication** (candidate, not decided): a per-route `idempotencyTtl` that returns the stored response for an identical repeat request. Needs the Durable Object for strict dedup, because KV alone can miss concurrent duplicates.
+3. **Remove the in-Worker rate limiter** (`src/ratelimit.ts`) once the Cloudflare edge rule is live (`docs/CLOUDFLARE_CHANGES.md`). It is per instance, and already off unless the config sets `rateLimit.enabled`.
+4. **Staging KV namespace id**: replace the placeholder (`docs/ENVIRONMENTS.md`).
 
-Tests, environments and config validation come first because they make every later change safer to ship.
+Needs you (cannot be done from the repo alone):
 
-## Priority 1: highest value
+- Commit the real `config/<env>.json` files; the deploy workflow only pushes config when they exist.
+- Set up metrics alerting (`docs/METRICS.md`): a scheduled query job or Grafana. The Docker monitoring setup may cover the self-hosted case.
+- Try WebSocket routes against a real backend on staging (tested with a stub only).
+- Device proof (HMAC phase 2): the client change in `docs/hmac/DEVICE_PROOF.md` still has to be built and tried by the client team.
+- Decide on Turnstile (`docs/FUTURE_PLANS.md`): the code is in `src/turnstile.ts`; only the rollout is open.
 
-| # | Item | Why | Rough size |
-|---|---|---|---|
+Release steps: bump `package.json` to `1.1.0`, deploy to staging and smoke-test, update `CHANGELOG.md`, then tag `v1.1.0`.
 
-## Performance
-
-- **Remove the in-Worker rate limiter** once the Cloudflare edge rule is live. It is per instance, so it adds code and CPU without a real limit. Waiting on you: the edge rule must be live first (docs/CLOUDFLARE_CHANGES.md). Until then it is already off unless the config sets `rateLimit.enabled`, so nothing needs to change in code to stop using it; deleting `src/ratelimit.ts` is a small follow-up once the rule is confirmed.
-
-## Features
-
-None open. Everything planned here is in Done.
-
-## Quality and developer experience
-
-None open.
-
-## Done
+## Done before v1.0.0
 
 - Device-aware HMAC, phase 2 (proof of possession): `deviceKeys.proof` (`allowed` or `required`). The device keeps a non-extractable ECDSA P-256 key; the backend binds its public key to the device ID with an HMAC enrollment token; the Worker verifies that token and the ECDSA signature, statelessly. Server side and docs only: the client change is described in `docs/hmac/DEVICE_PROOF.md` and needs to be built and tried by the client team.
 - Strict replay protection (opt-in): `"strictReplay": true` claims each verified token in a sharded `ReplayGuard` Durable Object (SQLite-backed, new `REPLAY` binding approved by the user), so a token works once across all instances. Fails closed if the object is unreachable. The binding and migration are created at the next deploy; off until configured. See `docs/hmac/STRICT_REPLAY.md`.
@@ -58,6 +48,6 @@ None open.
 - Config as code: shared `validateConfig`, `pnpm validate-config` (also run by `pnpm test` and CI), and the deploy workflow pushes `config/<env>.json` to KV when present. See `docs/CONFIG_AS_CODE.md`. The per-environment config files are not committed yet: that needs your real config.
 - Staging and production environments in `wrangler.toml`, a smoke test, and an opt-in deploy workflow with approval for production. Manual Cloudflare and GitHub steps are in `docs/ENVIRONMENTS.md`; nothing was deployed.
 - Integration tests: vitest with `@cloudflare/vitest-plugin` (the renamed `@cloudflare/vitest-pool-workers`, which is deprecated and does not support vitest 5). Covers routing, CORS, blocklist, HMAC, device ID, replay, admin and error shapes. `pnpm test` also runs the old HMAC self-check; both run in CI.
-- Dependencies upgraded, observability enabled, `compatibility_date` 2026-11-01 (v2.2.0)
-- Security hardening from the audit: fail-closed HMAC and admin endpoint, generic errors, secrets via Wrangler, single CORS policy, header stripping, path rejection (v2.2.0)
-- Router split into `policy.ts` / `cors.ts`, pnpm only, GitHub Actions CI (v2.2.0)
+- Dependencies upgraded, observability enabled, `compatibility_date` 2026-11-01
+- Security hardening from the audit: fail-closed HMAC and admin endpoint, generic errors, secrets via Wrangler, single CORS policy, header stripping, path rejection
+- Router split into `policy.ts` / `cors.ts`, pnpm only, GitHub Actions CI
