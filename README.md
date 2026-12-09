@@ -11,7 +11,7 @@ Edgeroute is a Cloudflare Worker (Hono) that routes requests to backend services
 - First-match-wins prefix routing, with query strings preserved and the prefix stripped.
 - Several targets per route: weighted pick, failover for GET/HEAD, per-route circuit breaker ([LOAD_BALANCING](docs/LOAD_BALANCING.md)).
 - Optional HMAC request signing with key rotation ([hmac/](docs/hmac/), [KEY_ROTATION](docs/KEY_ROTATION.md)).
-- Per-IP rate limiting ([RATE_LIMITING_IMPLEMENTATION](docs/RATE_LIMITING_IMPLEMENTATION.md)) and optional edge caching of GET responses ([EDGE_CACHE](docs/EDGE_CACHE.md)).
+- Per-IP rate limiting ([RATE_LIMITING_IMPLEMENTATION](docs/RATE_LIMITING_IMPLEMENTATION.md)) and optional edge caching of GET responses ([EDGE_CACHE](docs/EDGE_CACHE.md)), plus per-route replay of duplicate POST/PUT/PATCH requests ([IDEMPOTENCY](docs/IDEMPOTENCY.md)).
 - Config cached in memory and refreshed in the background (stale-while-revalidate), so no request waits on KV.
 - Streaming request and response bodies, 120 s default timeout, generic 503/504/500 JSON errors with a `requestId`.
 - Structured JSON logs and optional Analytics Engine metrics ([METRICS](docs/METRICS.md)).
@@ -28,10 +28,22 @@ Copy `config.example.json` to `config.json` (git-ignored), edit the routes, and 
 
 Use domain names with `https://` for targets, not IP addresses. Routes are matched top to bottom, so put specific prefixes first.
 
+## Docker (self-hosted)
+
+The same Worker runs without Cloudflare, on `workerd` behind Caddy:
+
+```bash
+cp .env.example .env    # set ADMIN_KEY and AUTH_SALT; for local use HTTP_PORT=127.0.0.1:80, HTTPS_PORT=127.0.0.1:443
+docker compose up -d --build --wait
+```
+
+Then load a config through the admin API. HTTPS, settings, monitoring, CaddyUI, backup and the differences from Cloudflare are in [docs/DOCKER.md](docs/DOCKER.md).
+
 ## Documentation
 
 | Page | Contents |
 |---|---|
+| [DOCKER](docs/DOCKER.md) | Self-hosting with Docker |
 | [CONFIGURATION](docs/CONFIGURATION.md) | Route format, URL rewriting, environment variables, rate-limit settings, example configs |
 | [OPERATIONS](docs/OPERATIONS.md) | Deploy, update config, rollback, admin endpoints, logs, errors, troubleshooting |
 | [ENVIRONMENTS](docs/ENVIRONMENTS.md), [CONFIG_AS_CODE](docs/CONFIG_AS_CODE.md) | Staging/production and config in git |

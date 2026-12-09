@@ -20,6 +20,7 @@ The route config is JSON stored in KV under the key `config`. Copy `config.examp
 - `targets: [...]` gives several backends with weights and failover: [LOAD_BALANCING](LOAD_BALANCING.md).
 - `healthCheck: { "path": "/healthz", "timeoutMs": 3000 }` (needs two or more `targets`) lets the cron probe each backend and skip dead ones: [LOAD_BALANCING](LOAD_BALANCING.md#active-health-checks).
 - `cacheTtl` caches successful GETs at the edge: [EDGE_CACHE](EDGE_CACHE.md). Not allowed with `hmacRequired`.
+- `idempotencyTtl` replays the stored response for an identical POST/PUT/PATCH: [IDEMPOTENCY](IDEMPOTENCY.md).
 - `hmacRequired` requires a signed request on that route: [hmac/SELECTIVE_HMAC_GUIDE](hmac/SELECTIVE_HMAC_GUIDE.md).
 - `rateLimitMultiplier` scales the rate limit for that route (see below).
 

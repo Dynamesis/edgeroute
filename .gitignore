@@ -9,3 +9,7 @@ CHANGES_SUMMARY.md
 SESSION_REPORT_2026-02-01.md
 CHANGES_SUMMARY.md
 SELECTIVE_HMAC_SUMMARY.md
+
+# Self-hosted Docker setup: secrets and certificates
+.env
+certs/

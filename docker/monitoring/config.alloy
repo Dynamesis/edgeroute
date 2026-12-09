@@ -1,0 +1,65 @@
+// Grafana Alloy for the `monitoring` profile (docker-compose.yml): container logs to Loki, metrics to Prometheus.
+logging {
+	level = "warn"
+}
+
+// Container logs, of this Compose project only.
+discovery.docker "project" {
+	host = "unix:///var/run/docker.sock"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT_NAME")]
+	}
+}
+
+discovery.relabel "logs" {
+	targets = []
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.source.docker "logs" {
+	host          = "unix:///var/run/docker.sock"
+	targets       = discovery.docker.project.targets
+	relabel_rules = discovery.relabel.logs.rules
+	forward_to    = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
+
+// Caddy metrics. With CaddyUI they are on Caddy's admin port instead (CADDY_METRICS_ADDRESS, docs/DOCKER.md).
+prometheus.scrape "caddy" {
+	targets         = [{"__address__" = coalesce(sys.env("CADDY_METRICS_ADDRESS"), "caddy:2020")}]
+	job_name        = "caddy"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.default.receiver]
+}
+
+// Edgeroute metrics, sent here when OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318.
+otelcol.receiver.otlp "default" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		metrics = [otelcol.exporter.prometheus.default.input]
+	}
+}
+
+otelcol.exporter.prometheus "default" {
+	forward_to = [prometheus.remote_write.default.receiver]
+}
+
+prometheus.remote_write "default" {
+	endpoint {
+		url = "http://prometheus:9090/api/v1/write"
+	}
+}

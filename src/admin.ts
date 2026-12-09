@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { secureEquals } from './auth';
-import { type Env, flushCache, validateConfig } from './config';
+import { type Env, flushCache, validateConfig, validationOptions } from './config';
 import { createLogEntry, log } from './logger';
 
 // Versioned config API. Stored in the existing PROXY_CONFIG KV namespace (no new binding):
@@ -64,7 +64,7 @@ admin.put('/config', async c => {
   }
   let warnings: string[];
   try {
-    warnings = validateConfig(JSON.parse(text)).warnings;
+    warnings = validateConfig(JSON.parse(text), validationOptions(c.env)).warnings;
   } catch (e) {
     return c.json({ success: false, message: e instanceof Error ? e.message : 'Invalid config' }, 400);
   }
@@ -92,7 +92,7 @@ admin.post('/config/rollback', async c => {
   const old = (await c.env.PROXY_CONFIG.get(`config:rev:${target}`, 'json')) as Rev | null;
   if (!old) return c.json({ success: false, message: `Revision ${target} not found (only the last ${MAX_REVS} are kept)` }, 404);
   try {
-    validateConfig(JSON.parse(old.config)); // rules may have tightened since it was saved
+    validateConfig(JSON.parse(old.config), validationOptions(c.env)); // rules may have tightened since it was saved
   } catch (e) {
     return c.json({ success: false, message: `Revision ${target} no longer validates: ${e instanceof Error ? e.message : ''}` }, 409);
   }

@@ -1,10 +1,10 @@
 # Roadmap
 
-Edgeroute is at v1.0.0. This page lists the plan for **v1.1.0** and, at the bottom, everything finished before v1.0.0 (see also `docs/archive/PRE_V1_HISTORY.md`). Priorities are suggestions, not commitments.
+Edgeroute is at v1.1.0. This page lists what shipped in **v1.1.0** and, at the bottom, everything finished before v1.0.0 (see also `docs/archive/PRE_V1_HISTORY.md`). Priorities are suggestions, not commitments.
 
 Related: `docs/AUDIT_REPORT.md` (findings), `docs/CLOUDFLARE_CHANGES.md` (manual Cloudflare steps), `docs/FUTURE_PLANS.md` (Turnstile rollout).
 
-## v1.1.0 plan
+## v1.1.0 (shipped in this release)
 
 1. **Docker self-host** (branch `self-hosted`): run Edgeroute with workerd + Caddy, with optional Prometheus/Grafana monitoring, for teams that do not use Cloudflare. Merged in its own PR.
 2. **Request de-duplication** (candidate, not decided): a per-route `idempotencyTtl` that returns the stored response for an identical repeat request. Needs the Durable Object for strict dedup, because KV alone can miss concurrent duplicates.

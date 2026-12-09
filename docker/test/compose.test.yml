@@ -1,0 +1,13 @@
+# Added by scripts/docker-check.mts. Paths are relative to the repository root.
+services:
+  edgeroute:
+    # Names that resolve to addresses the Docker build must never connect to (docker/config.capnp).
+    extra_hosts:
+      - link.internal:169.254.169.254
+      - cloud.internal:100.100.100.200
+  testbackend:
+    image: node:24-bookworm-slim
+    command: [node, /backend.mjs]
+    volumes:
+      - ./docker/test/backend.mjs:/backend.mjs:ro
+    networks: [edge]

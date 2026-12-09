@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { type Env, type Route, execCtx, forRoute, getConfig, getAuthSalt, getAuthKeys, getTurnstileSecret } from './config';
 import { log, logSuccess, createLogEntry } from './logger';
 import { verifyTurnstileToken } from './turnstile';
+import { idemKey, idemLoad, idemStore } from './idempotency';
 import { verifyStrongerHMAC } from './auth';
 import { checkRateLimit } from './ratelimit';
 import { isCallerBlocked, isOriginAllowed, hasEncodedTraversal } from './policy';
@@ -93,6 +94,7 @@ const NO_CACHE_REQUEST_HEADERS = [
   'x-admin-key'
 ];
 const MAX_CACHED_BYTES = 1024 * 1024;
+const IDEM_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 /** Only cache bodies of known size under 1 MB, with no cookies, no Vary beyond Accept-Encoding and no private/no-store/zero-lifetime directive. */
 function isCacheable(res: Response): boolean {
   const len = Number(res.headers.get('Content-Length'));
@@ -367,7 +369,8 @@ export async function proxyRequest(c: Context<{ Bindings: Env }>): Promise<Respo
       return new Response(src.body, { status: src.status, statusText: src.statusText, headers: h });
     };
     if (cache) {
-      const hit = await cache.match(cacheKey);
+      // A cache that is missing or failing (workerd without one) is a miss, never an error.
+      const hit = await cache.match(cacheKey).catch(() => undefined);
       if (hit) {
         const entry = entryFor(hit.status, { matchedPrefix: route.prefix, auditType: 'CACHE_HIT' });
         logSuccess(entry, c.env);
@@ -376,11 +379,33 @@ export async function proxyRequest(c: Context<{ Bindings: Env }>): Promise<Respo
       }
     }
 
+    // Duplicate replay (POST/PUT/PATCH with `idempotencyTtl`): an identical request gets the stored 2xx response.
+    // Bodies over 1 MB or without a declared length are not hashed and simply proxy as usual.
+    let idemId: string | undefined;
+    if (route.idempotencyTtl && IDEM_METHODS.has(request.method)) {
+      const len = request.headers.get('Content-Length');
+      if (request.body === null || (len !== null && Number(len) <= MAX_CACHED_BYTES)) {
+        const bytes = request.body === null ? new Uint8Array() : new Uint8Array(await request.clone().arrayBuffer());
+        if (bytes.length <= MAX_CACHED_BYTES) {
+          idemId = await idemKey(request.method, url.toString(), bytes);
+          const hit = await idemLoad(c.env.PROXY_CONFIG, idemId);
+          if (hit) {
+            const entry = entryFor(hit.status, { matchedPrefix: route.prefix, auditType: 'IDEMPOTENT_REPLAY' });
+            logSuccess(entry, c.env);
+            recordMetric(c.env.METRICS, entry);
+            return withCors(hit, { 'X-Idempotent-Replay': 'true' });
+          }
+        }
+      }
+    }
+
     const parsedTimeout = parseInt(c.env.REQUEST_TIMEOUT || '120000', 10);
     const timeout = route.timeoutMs ?? (parsedTimeout > 0 ? parsedTimeout : 120000);
 
     const headers = new Headers(request.headers);
     for (const name of STRIP_REQUEST_HEADERS) headers.delete(name);
+    // Off Cloudflare the header is our own plumbing, and Cloudflare-hosted backends reject requests carrying it.
+    if (c.env.SELF_HOSTED === 'true') headers.delete('CF-Connecting-IP');
     // Overwrite (never append to) the client-supplied value: it is spoofable.
     if (clientIp !== 'unknown') {
       headers.set('X-Forwarded-For', clientIp);
@@ -453,19 +478,25 @@ export async function proxyRequest(c: Context<{ Bindings: Env }>): Promise<Respo
         logSuccess(entry, c.env);
         recordMetric(c.env.METRICS, entry);
 
+        let ctx: { waitUntil(p: Promise<unknown>): void } | undefined;
+        try {
+          ctx = c.executionCtx;
+        } catch {
+          /* no execution context (tests) */
+        }
+        const defer = async (p: Promise<unknown>) => {
+          if (ctx) ctx.waitUntil(p);
+          else await p;
+        };
         // Store a copy: 200 only, small known size, nothing private or per-user.
         if (cache && proxyResponse.status === 200 && isCacheable(proxyResponse)) {
           const stored = new Response(proxyResponse.clone().body, { status: 200, headers: proxyResponse.headers });
           stored.headers.set('Cache-Control', `public, max-age=${route.cacheTtl}`);
-          const put = cache.put(cacheKey, stored).catch(() => {});
-          let ctx: { waitUntil(p: Promise<unknown>): void } | undefined;
-          try {
-            ctx = c.executionCtx;
-          } catch {
-            /* no execution context (tests) */
-          }
-          if (ctx) ctx.waitUntil(put);
-          else await put;
+          await defer(cache.put(cacheKey, stored).catch(() => {}));
+        }
+        // Keep the first 2xx answer for duplicates, under the same size and privacy rules as the edge cache.
+        if (idemId && route.idempotencyTtl && proxyResponse.status >= 200 && proxyResponse.status < 300 && isCacheable(proxyResponse)) {
+          await defer(idemStore(c.env.PROXY_CONFIG, idemId, proxyResponse.clone(), route.idempotencyTtl));
         }
 
         // A 101 carries the socket in `webSocket`; rebuilding the Response would drop it, so hand it back as is.
