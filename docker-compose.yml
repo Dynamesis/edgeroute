@@ -1,0 +1,65 @@
+# Edgeroute behind Caddy. Copy .env.example to .env, then: docker compose up -d --build (docs/DOCKER.md).
+name: edgeroute
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  edgeroute:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: edgeroute:local
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:-}
+      AUTH_SALT: ${AUTH_SALT:-}
+      AUTH_KEYS: ${AUTH_KEYS:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      BACKEND_SECRET: ${BACKEND_SECRET:-}
+      BACKEND_SECRET_HEADER: ${BACKEND_SECRET_HEADER:-}
+      ALLOW_HTTP_TARGETS: ${ALLOW_HTTP_TARGETS:-}
+      REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-}
+      CACHE_TTL: ${CACHE_TTL:-}
+      LOG_SUCCESS_SAMPLE: ${LOG_SUCCESS_SAMPLE:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+    volumes:
+      - edgeroute_data:/data
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks: [edge]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      edgeroute:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CERTS_DIR:-./certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+
+networks:
+  edge:
+
+volumes:
+  edgeroute_data:
+  caddy_data:
+  caddy_config:

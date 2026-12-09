@@ -9,7 +9,7 @@
     "enabled": false
   },
   "files": {
-    "includes": ["src/**", "test/**", "scripts/**"]
+    "includes": ["src/**", "test/**", "scripts/**", "docker/**"]
   },
   "linter": {
     "enabled": true,

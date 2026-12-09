@@ -1,0 +1,21 @@
+{
+	admin localhost:2019
+	metrics
+}
+
+# SITE_ADDRESS and TLS_DIRECTIVE come from .env: plain HTTP on port 80 when unset (docs/DOCKER.md).
+{$SITE_ADDRESS::80} {
+	{$TLS_DIRECTIVE}
+	# Limit the admin API to your own addresses:
+	# @outside {
+	# 	path /admin /admin/*
+	# 	not remote_ip 203.0.113.0/24
+	# }
+	# respond @outside 403
+	reverse_proxy edgeroute:8787
+}
+
+# Metrics, on the internal Docker networks only (this port is not published).
+:2020 {
+	metrics /metrics
+}

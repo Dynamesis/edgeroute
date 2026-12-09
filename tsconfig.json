@@ -6,6 +6,8 @@
       "ES2022"
     ],
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "resolveJsonModule": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -20,6 +22,7 @@
   "include": [
     "src/**/*",
     "test/**/*",
+    "docker/**/*.ts",
     "worker-configuration.d.ts"
   ],
   "exclude": [

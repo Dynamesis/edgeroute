@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, self-hosted]
   pull_request:
 
 permissions:
@@ -28,3 +28,14 @@ jobs:
       - run: pnpm test
       - run: pnpm exec wrangler deploy --dry-run --env staging
       - run: pnpm exec wrangler deploy --dry-run --env production
+
+  # The self-hosted setup, end to end (needs Docker and Node only).
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/docker-check.mts

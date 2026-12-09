@@ -1,0 +1,73 @@
+# Optional: Grafana, Loki and Prometheus, with Alloy collecting logs and metrics (docs/DOCKER.md).
+# docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+      # With CaddyUI, set caddy-control:2019 in .env: Caddy's metrics are on its admin port then.
+      CADDY_METRICS_ADDRESS: ${CADDY_METRICS_ADDRESS:-caddy:2020}
+    volumes:
+      - ./docker/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      # How Alloy reads the logs. This is full control of Docker, so root on the host: ":ro" does not limit the API.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The only service on `monitoring` and `edge`: Edgeroute and Caddy reach it, but not Loki or Prometheus
+    # (neither has a login). `control` is used by CaddyUI only (docker-compose.caddyui.yml).
+    networks: [edge, monitoring, control]
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    logging: *logging
+    command: [-config.file=/etc/loki/config.yml]
+    volumes:
+      - ./docker/monitoring/loki.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    networks: [monitoring]
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-remote-write-receiver
+    volumes:
+      - prometheus_data:/prometheus
+    networks: [monitoring]
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    logging: *logging
+    entrypoint: [/bin/sh, -c]
+    command:
+      - if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then echo "Set GRAFANA_PASSWORD in .env"; exit 1; fi; exec /run.sh
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - ./docker/monitoring/grafana-datasources.yml:/etc/grafana/provisioning/datasources/edgeroute.yml:ro
+      - grafana_data:/var/lib/grafana
+    networks: [monitoring]
+
+networks:
+  monitoring:
+  control:
+
+volumes:
+  loki_data:
+  prometheus_data:
+  grafana_data:

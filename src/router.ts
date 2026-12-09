@@ -367,7 +367,8 @@ export async function proxyRequest(c: Context<{ Bindings: Env }>): Promise<Respo
       return new Response(src.body, { status: src.status, statusText: src.statusText, headers: h });
     };
     if (cache) {
-      const hit = await cache.match(cacheKey);
+      // A cache that is missing or failing (workerd without one) is a miss, never an error.
+      const hit = await cache.match(cacheKey).catch(() => undefined);
       if (hit) {
         const entry = entryFor(hit.status, { matchedPrefix: route.prefix, auditType: 'CACHE_HIT' });
         logSuccess(entry, c.env);
@@ -381,6 +382,8 @@ export async function proxyRequest(c: Context<{ Bindings: Env }>): Promise<Respo
 
     const headers = new Headers(request.headers);
     for (const name of STRIP_REQUEST_HEADERS) headers.delete(name);
+    // Off Cloudflare the header is our own plumbing, and Cloudflare-hosted backends reject requests carrying it.
+    if (c.env.SELF_HOSTED === 'true') headers.delete('CF-Connecting-IP');
     // Overwrite (never append to) the client-supplied value: it is spoofable.
     if (clientIp !== 'unknown') {
       headers.set('X-Forwarded-For', clientIp);

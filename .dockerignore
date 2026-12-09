@@ -1,0 +1,10 @@
+# Allow-list: only what the image build reads is sent to Docker, so .env and certs/ never are.
+*
+!src
+!docker
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!wrangler.toml
+docker/test
