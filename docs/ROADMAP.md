@@ -11,6 +11,14 @@ Related: `docs/AUDIT_REPORT.md` (findings), `docs/CLOUDFLARE_CHANGES.md` (manual
 3. **Remove the in-Worker rate limiter** (`src/ratelimit.ts`) once the Cloudflare edge rule is live (`docs/CLOUDFLARE_CHANGES.md`). It is per instance, and already off unless the config sets `rateLimit.enabled`.
 4. **Staging KV namespace id**: replace the placeholder (`docs/ENVIRONMENTS.md`).
 
+Needs you (cannot be done from the repo alone):
+
+- Commit the real `config/<env>.json` files; the deploy workflow only pushes config when they exist.
+- Set up metrics alerting (`docs/METRICS.md`): a scheduled query job or Grafana. The Docker monitoring setup may cover the self-hosted case.
+- Try WebSocket routes against a real backend on staging (tested with a stub only).
+- Device proof (HMAC phase 2): the client change in `docs/hmac/DEVICE_PROOF.md` still has to be built and tried by the client team.
+- Decide on Turnstile (`docs/FUTURE_PLANS.md`): the code is in `src/turnstile.ts`; only the rollout is open.
+
 Release steps: bump `package.json` to `1.1.0`, deploy to staging and smoke-test, update `CHANGELOG.md`, then tag `v1.1.0`.
 
 ## Done before v1.0.0
